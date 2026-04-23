@@ -14,10 +14,9 @@ class PinLoginScreen extends StatefulWidget {
 class _PinLoginScreenState extends State<PinLoginScreen> {
   String _pin = '';
   String? _error;
-  bool _isNavigating = false;
 
   void _onKeyTap(String key) {
-    if (_isNavigating) return;
+    print('Key tapped: $key, current PIN: $_pin'); // DEBUG
     
     if (key == 'C') {
       setState(() {
@@ -39,23 +38,27 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
 
     if (_pin.length >= 4) return;
 
+    final newPin = _pin + key;
     setState(() {
-      _pin += key;
+      _pin = newPin;
       _error = null;
     });
 
-    if (_pin.length == 4) {
-      _checkPin();
+    if (newPin.length == 4) {
+      print('PIN complete: $newPin'); // DEBUG
+      _checkPin(newPin);
     }
   }
 
-  void _checkPin() {
-    if (_pin == AppConstants.correctPin) {
-      setState(() => _isNavigating = true);
-      Future.microtask(() {
-        if (mounted) context.go(AppRoutes.dashboard);
-      });
+  void _checkPin(String pin) {
+    print('Checking PIN: $pin against ${AppConstants.correctPin}'); // DEBUG
+    
+    if (pin == AppConstants.correctPin) {
+      print('PIN correct! Navigating...'); // DEBUG
+      context.go(AppRoutes.dashboard);
+      print('Navigation called'); // DEBUG
     } else {
+      print('PIN incorrect'); // DEBUG
       setState(() {
         _error = 'Noto\'g\'ri PIN';
         _pin = '';
