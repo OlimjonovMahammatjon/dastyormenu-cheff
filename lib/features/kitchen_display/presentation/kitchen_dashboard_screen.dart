@@ -8,6 +8,9 @@ import '../providers/orders_provider.dart';
 import '../providers/connection_provider.dart';
 import '../../notifications/notification_service.dart';
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Dashboard screen
+// ─────────────────────────────────────────────────────────────────────────────
 class KitchenDashboardScreen extends ConsumerStatefulWidget {
   const KitchenDashboardScreen({super.key});
 
@@ -17,15 +20,23 @@ class KitchenDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _KitchenDashboardScreenState
-    extends ConsumerState<KitchenDashboardScreen> {
+    extends ConsumerState<KitchenDashboardScreen>
+    with SingleTickerProviderStateMixin {
   late Timer _clockTimer;
   DateTime _now = DateTime.now();
+  TabController? _tabController;
+
+  static const _tabs = [
+    _TabDef('Yangi',      OrderStatus.pending, AppTheme.pending, Icons.fiber_new_rounded),
+    _TabDef('Pishirilmoqda', OrderStatus.cooking, AppTheme.cooking, Icons.local_fire_department_rounded),
+    _TabDef('Tayyor',     OrderStatus.ready,   AppTheme.ready,   Icons.check_circle_rounded),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _clockTimer =
-        Timer.periodic(const Duration(seconds: 1), (_) {
+    _tabController = TabController(length: 3, vsync: this);
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
   }
@@ -33,85 +44,92 @@ class _KitchenDashboardScreenState
   @override
   void dispose() {
     _clockTimer.cancel();
+    _tabController?.dispose();
     super.dispose();
   }
 
-  String _fmt(DateTime dt) {
-    final h = dt.hour.toString().padLeft(2, '0');
-    final m = dt.minute.toString().padLeft(2, '0');
-    final s = dt.second.toString().padLeft(2, '0');
-    return '$h:$m:$s';
-  }
+  String _fmt(DateTime dt) =>
+      '${dt.hour.toString().padLeft(2, '0')}:'
+      '${dt.minute.toString().padLeft(2, '0')}:'
+      '${dt.second.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
-    final pending = ref.watch(pendingOrdersProvider);
-    final cooking = ref.watch(cookingOrdersProvider);
-    final ready   = ref.watch(readyOrdersProvider);
+    final tab = _tabController;
+    if (tab == null) return const SizedBox.shrink();
+
+    final pending  = ref.watch(pendingOrdersProvider);
+    final cooking  = ref.watch(cookingOrdersProvider);
+    final ready    = ref.watch(readyOrdersProvider);
     final isOnline = ref.watch(isOnlineProvider);
+
+    final counts = [pending.length, cooking.length, ready.length];
 
     return Scaffold(
       backgroundColor: AppTheme.headerBackground,
       body: SafeArea(
         child: Column(
           children: [
-            _DashHeader(now: _now, fmt: _fmt, isOnline: isOnline),
-            // Stats row
-            _StatsRow(
-              pending: pending.length,
-              cooking: cooking.length,
-              ready: ready.length,
+            _Header(now: _now, fmt: _fmt, isOnline: isOnline),
+            Container(
+              color: AppTheme.columnBackground,
+              child: TabBar(
+                controller: tab,
+                isScrollable: true,
+                tabAlignment: TabAlignment.fill,
+                indicatorColor: Colors.transparent,
+                dividerColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                tabs: List.generate(3, (i) => _TabLabel(
+                  label: _tabs[i].label,
+                  count: counts[i],
+                  color: _tabs[i].color,
+                  icon: _tabs[i].icon,
+                  controller: tab,
+                  index: i,
+                )),
+              ),
             ),
-            const SizedBox(height: 8),
-            // Kanban columns
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _KanbanColumn(
-                      title: 'Yangi',
-                      count: pending.length,
-                      accent: AppTheme.pending,
-                      icon: Icons.fiber_new_rounded,
-                      orders: pending,
-                      actionLabel: 'Boshlash',
-                      actionColor: AppTheme.cooking,
-                      onAction: (id) =>
-                          ref.read(ordersProvider.notifier).startCooking(id),
-                    ),
-                    const SizedBox(width: 8),
-                    _KanbanColumn(
-                      title: 'Tayyorlanmoqda',
-                      count: cooking.length,
-                      accent: AppTheme.cooking,
-                      icon: Icons.local_fire_department_rounded,
-                      orders: cooking,
-                      actionLabel: 'Tayyor',
-                      actionColor: AppTheme.ready,
-                      onAction: (id) {
-                        final order = ref
-                            .read(ordersProvider)
-                            .firstWhere((o) => o.id == id);
-                        ref.read(ordersProvider.notifier).markReady(id);
-                        NotificationService.showReadyBanner(
-                            context, order.tableNumber);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    _KanbanColumn(
-                      title: 'Tayyor',
-                      count: ready.length,
-                      accent: AppTheme.ready,
-                      icon: Icons.check_circle_rounded,
-                      orders: ready,
-                      actionLabel: '',
-                      actionColor: Colors.transparent,
-                      onAction: null,
-                    ),
-                  ],
-                ),
+              child: TabBarView(
+                controller: tab,
+                children: [
+                  _OrderList(
+                    orders: pending,
+                    emptyLabel: 'Yangi buyurtma yo\'q',
+                    emptyColor: AppTheme.pending,
+                    actionLabel: 'Tayyorlashni boshlash',
+                    actionColor: AppTheme.cooking,
+                    actionIcon: Icons.play_arrow_rounded,
+                    onAction: (id) =>
+                        ref.read(ordersProvider.notifier).startCooking(id),
+                  ),
+                  _OrderList(
+                    orders: cooking,
+                    emptyLabel: 'Tayyorlanayotgan buyurtma yo\'q',
+                    emptyColor: AppTheme.cooking,
+                    actionLabel: 'Tayyor deb belgilash',
+                    actionColor: AppTheme.ready,
+                    actionIcon: Icons.check_rounded,
+                    onAction: (id) {
+                      final order = ref
+                          .read(ordersProvider)
+                          .firstWhere((o) => o.id == id);
+                      ref.read(ordersProvider.notifier).markReady(id);
+                      NotificationService.showReadyBanner(
+                          context, order.tableNumber);
+                    },
+                  ),
+                  _OrderList(
+                    orders: ready,
+                    emptyLabel: 'Tayyor buyurtma yo\'q',
+                    emptyColor: AppTheme.ready,
+                    actionLabel: '',
+                    actionColor: Colors.transparent,
+                    actionIcon: Icons.check,
+                    onAction: null,
+                  ),
+                ],
               ),
             ),
           ],
@@ -121,75 +139,84 @@ class _KitchenDashboardScreenState
   }
 }
 
-// ── Header ────────────────────────────────────────────────────────────────────
-class _DashHeader extends ConsumerWidget {
+class _TabDef {
+  final String label;
+  final OrderStatus status;
+  final Color color;
+  final IconData icon;
+  const _TabDef(this.label, this.status, this.color, this.icon);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Header
+// ─────────────────────────────────────────────────────────────────────────────
+class _Header extends ConsumerWidget {
   final DateTime now;
   final String Function(DateTime) fmt;
   final bool isOnline;
-  const _DashHeader(
-      {required this.now, required this.fmt, required this.isOnline});
+  const _Header({required this.now, required this.fmt, required this.isOnline});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       height: 52,
       color: AppTheme.cardBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          const Icon(Icons.restaurant, color: AppTheme.cooking, size: 22),
-          const SizedBox(width: 8),
-          const Text(
-            'Dastyor Kitchen',
-            style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+          const Icon(Icons.restaurant, color: AppTheme.cooking, size: 20),
+          const SizedBox(width: 6),
+          const Flexible(
+            child: Text(
+              'Dastyor Kitchen',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white),
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           Text(
             fmt(now),
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: Color(0xFFB0B0C8),
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: () =>
                 ref.read(isOnlineProvider.notifier).state = !isOnline,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: isOnline
                     ? AppTheme.ready.withValues(alpha: 0.15)
                     : AppTheme.delayed.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isOnline ? AppTheme.ready : AppTheme.delayed,
-                  width: 1,
-                ),
+                    color: isOnline ? AppTheme.ready : AppTheme.delayed),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 7,
-                    height: 7,
+                    width: 6, height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isOnline ? AppTheme.ready : AppTheme.delayed,
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 4),
                   Text(
                     isOnline ? 'Online' : 'Offline',
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isOnline ? AppTheme.ready : AppTheme.delayed,
-                    ),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: isOnline ? AppTheme.ready : AppTheme.delayed),
                   ),
                 ],
               ),
@@ -201,192 +228,156 @@ class _DashHeader extends ConsumerWidget {
   }
 }
 
-// ── Stats row ─────────────────────────────────────────────────────────────────
-class _StatsRow extends StatelessWidget {
-  final int pending, cooking, ready;
-  const _StatsRow(
-      {required this.pending, required this.cooking, required this.ready});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppTheme.columnBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        children: [
-          _StatChip(label: 'Yangi', count: pending, color: AppTheme.pending),
-          const SizedBox(width: 8),
-          _StatChip(
-              label: 'Tayyorlanmoqda', count: cooking, color: AppTheme.cooking),
-          const SizedBox(width: 8),
-          _StatChip(label: 'Tayyor', count: ready, color: AppTheme.ready),
-          const Spacer(),
-          Text(
-            'Jami: ${pending + cooking + ready}',
-            style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF6B6B8A),
-                fontWeight: FontWeight.w500),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
+// ─────────────────────────────────────────────────────────────────────────────
+// Tab label widget
+// ─────────────────────────────────────────────────────────────────────────────
+class _TabLabel extends StatelessWidget {
   final String label;
   final int count;
   final Color color;
-  const _StatChip(
-      {required this.label, required this.count, required this.color});
+  final IconData icon;
+  final TabController controller;
+  final int index;
+
+  const _TabLabel({
+    required this.label,
+    required this.count,
+    required this.color,
+    required this.icon,
+    required this.controller,
+    required this.index,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration:
-                BoxDecoration(shape: BoxShape.circle, color: color),
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final selected = controller.index == index;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? color.withValues(alpha: 0.15)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? color.withValues(alpha: 0.5)
+                  : Colors.transparent,
+            ),
           ),
-          const SizedBox(width: 5),
-          Text(
-            '$label: $count',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w600, color: color),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 14),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? color : const Color(0xFF6B6B8A),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: selected ? 0.25 : 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-// ── Kanban Column ─────────────────────────────────────────────────────────────
-class _KanbanColumn extends StatelessWidget {
-  final String title;
-  final int count;
-  final Color accent;
-  final IconData icon;
+// ─────────────────────────────────────────────────────────────────────────────
+// Order list (one tab's content)
+// ─────────────────────────────────────────────────────────────────────────────
+class _OrderList extends StatelessWidget {
   final List<Order> orders;
+  final String emptyLabel;
+  final Color emptyColor;
   final String actionLabel;
   final Color actionColor;
+  final IconData actionIcon;
   final void Function(String)? onAction;
 
-  const _KanbanColumn({
-    required this.title,
-    required this.count,
-    required this.accent,
-    required this.icon,
+  const _OrderList({
     required this.orders,
+    required this.emptyLabel,
+    required this.emptyColor,
     required this.actionLabel,
     required this.actionColor,
+    required this.actionIcon,
     required this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          // Column header
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: accent.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: accent, size: 16),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: accent),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: accent),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          // Cards list
-          Expanded(
-            child: orders.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.inbox_rounded,
-                            size: 32, color: accent.withValues(alpha: 0.2)),
-                        const SizedBox(height: 6),
-                        Text('Bo\'sh',
-                            style: TextStyle(
-                                color: accent.withValues(alpha: 0.3),
-                                fontSize: 12)),
-                      ],
-                    ),
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.zero,
-                    itemCount: orders.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 6),
-                    itemBuilder: (_, i) => _OrderCard(
-                      order: orders[i],
-                      onAction: onAction,
-                      actionLabel: actionLabel,
-                      actionColor: actionColor,
-                    ),
-                  ),
-          ),
-        ],
+    if (orders.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.inbox_rounded,
+                size: 56, color: emptyColor.withValues(alpha: 0.2)),
+            const SizedBox(height: 12),
+            Text(emptyLabel,
+                style: TextStyle(
+                    color: emptyColor.withValues(alpha: 0.4),
+                    fontSize: 15)),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: orders.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, i) => _OrderCard(
+        order: orders[i],
+        actionLabel: actionLabel,
+        actionColor: actionColor,
+        actionIcon: actionIcon,
+        onAction: onAction,
       ),
     );
   }
 }
 
-// ── Order Card ────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Order card — katta, aniq, tugmalar bosishga qulay
+// ─────────────────────────────────────────────────────────────────────────────
 class _OrderCard extends StatefulWidget {
   final Order order;
-  final void Function(String)? onAction;
   final String actionLabel;
   final Color actionColor;
+  final IconData actionIcon;
+  final void Function(String)? onAction;
 
   const _OrderCard({
     required this.order,
-    required this.onAction,
     required this.actionLabel,
     required this.actionColor,
+    required this.actionIcon,
+    required this.onAction,
   });
 
   @override
@@ -421,19 +412,17 @@ class _OrderCardState extends State<_OrderCard> {
   String get _elapsedLabel {
     final m = _elapsed.inMinutes;
     if (m < 1) return 'Hozirgina';
-    if (m < 60) return '${m}d';
+    if (m < 60) return '$m daqiqa';
     return '${_elapsed.inHours}s ${m % 60}d';
   }
 
-  Color get _borderColor {
+  Color get _accentColor {
     if (_isDelayed) return AppTheme.delayed;
     switch (widget.order.status) {
-      case OrderStatus.ready:
-        return AppTheme.ready;
-      case OrderStatus.cooking:
-        return AppTheme.cooking;
-      case OrderStatus.pending:
-        return AppTheme.pending;
+      case OrderStatus.ready:     return AppTheme.ready;
+      case OrderStatus.cooking:   return AppTheme.cooking;
+      case OrderStatus.pending:   return AppTheme.pending;
+      case OrderStatus.delivered: return const Color(0xFF9E9E9E);
     }
   }
 
@@ -444,120 +433,233 @@ class _OrderCardState extends State<_OrderCard> {
       curve: Curves.easeInOut,
       decoration: BoxDecoration(
         color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(10),
-        border:
-            Border.all(color: _borderColor.withValues(alpha: 0.45), width: 1.5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: _accentColor.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: _accentColor.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            // Table + time
+            // ── Top row: stol raqami + vaqt ──────────────────────────────
             Row(
               children: [
+                // Stol badge — katta va aniq
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                      horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: _borderColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
+                    color: _accentColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: _accentColor.withValues(alpha: 0.4)),
                   ),
-                  child: Text(
-                    '${widget.order.tableNumber}-stol',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: _borderColor,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.table_restaurant_rounded,
+                          size: 16, color: _accentColor),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${widget.order.tableNumber}-stol',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: _accentColor,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const Spacer(),
-                Icon(
-                  _isDelayed
-                      ? Icons.warning_amber_rounded
-                      : Icons.access_time_rounded,
-                  size: 12,
-                  color: _isDelayed
-                      ? AppTheme.delayed
-                      : const Color(0xFF6B6B8A),
-                ),
-                const SizedBox(width: 3),
+                // Buyurtma ID
                 Text(
-                  _elapsedLabel,
-                  style: TextStyle(
-                    fontSize: 11,
+                  '#${widget.order.id.replaceAll('ord_', '')}',
+                  style: const TextStyle(
+                      fontSize: 12, color: Color(0xFF6B6B8A)),
+                ),
+                const SizedBox(width: 10),
+                // Vaqt
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
                     color: _isDelayed
-                        ? AppTheme.delayed
-                        : const Color(0xFF6B6B8A),
-                    fontWeight: _isDelayed
-                        ? FontWeight.w600
-                        : FontWeight.normal,
+                        ? AppTheme.delayed.withValues(alpha: 0.12)
+                        : Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _isDelayed
+                            ? Icons.warning_amber_rounded
+                            : Icons.access_time_rounded,
+                        size: 13,
+                        color: _isDelayed
+                            ? AppTheme.delayed
+                            : const Color(0xFF6B6B8A),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _elapsedLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: _isDelayed
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                          color: _isDelayed
+                              ? AppTheme.delayed
+                              : const Color(0xFF6B6B8A),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            // Items
+
+            const SizedBox(height: 12),
+            const Divider(color: Color(0xFF2A2A3E), height: 1),
+            const SizedBox(height: 10),
+
+            // ── Items ─────────────────────────────────────────────────────
             ...widget.order.items.map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.menuItem.imageAsset,
-                          style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 5),
+                      // Emoji icon
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Center(
+                          child: Text(item.menuItem.imageAsset,
+                              style: const TextStyle(fontSize: 18)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '${item.quantity}x ${item.menuItem.name}',
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xDEFFFFFF),
-                                  fontWeight: FontWeight.w500),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white
+                                        .withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '×${item.quantity}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    item.menuItem.name,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xEEFFFFFF),
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${item.menuItem.prepTime}m',
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF6B6B8A)),
+                                ),
+                              ],
                             ),
-                            if (item.specialInstructions != null)
-                              Text(
-                                '⚠ ${item.specialInstructions}',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: AppTheme.cooking,
-                                  fontStyle: FontStyle.italic,
+                            if (item.specialInstructions != null) ...[
+                              const SizedBox(height: 3),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.cooking
+                                      .withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                      color: AppTheme.cooking
+                                          .withValues(alpha: 0.3)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.info_outline,
+                                        size: 12,
+                                        color: AppTheme.cooking),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        item.specialInstructions!,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppTheme.cooking,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ),
                     ],
                   ),
                 )),
-            // Action button
+
+            // ── Action button ─────────────────────────────────────────────
             if (widget.onAction != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               SizedBox(
                 width: double.infinity,
-                height: 36,
-                child: ElevatedButton(
+                height: 52,
+                child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor:
-                        widget.actionColor.withValues(alpha: 0.18),
+                        widget.actionColor.withValues(alpha: 0.15),
                     foregroundColor: widget.actionColor,
                     side: BorderSide(
-                        color: widget.actionColor.withValues(alpha: 0.4)),
+                        color: widget.actionColor.withValues(alpha: 0.5),
+                        width: 1.5),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                        borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
-                    padding: EdgeInsets.zero,
                   ),
-                  onPressed: () => widget.onAction!(widget.order.id),
-                  child: Text(
+                  icon: Icon(widget.actionIcon, size: 20),
+                  label: Text(
                     widget.actionLabel,
                     style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600),
+                        fontSize: 14, fontWeight: FontWeight.w700),
                   ),
+                  onPressed: () => widget.onAction!(widget.order.id),
                 ),
               ),
             ],

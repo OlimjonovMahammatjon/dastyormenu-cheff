@@ -2,69 +2,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/mock_data/models/models.dart';
 import '../../../core/mock_data/mock_orders.dart';
 
-// ---------------------------------------------------------------------------
-// Orders state notifier
-// ---------------------------------------------------------------------------
 class OrdersNotifier extends StateNotifier<List<Order>> {
   OrdersNotifier() : super(seedOrders());
 
-  /// Move an order to [OrderStatus.cooking]
-  void startCooking(String orderId) {
+  void startCooking(String id) => _update(id, OrderStatus.cooking);
+  void markReady(String id)    => _update(id, OrderStatus.ready);
+  void markDelivered(String id) => _update(id, OrderStatus.delivered);
+
+  void _update(String id, OrderStatus status) {
     state = [
-      for (final order in state)
-        if (order.id == orderId)
-          order.copyWith(status: OrderStatus.cooking)
-        else
-          order,
+      for (final o in state)
+        if (o.id == id) o.copyWith(status: status) else o,
     ];
   }
 
-  /// Move an order to [OrderStatus.ready]
-  void markReady(String orderId) {
-    state = [
-      for (final order in state)
-        if (order.id == orderId)
-          order.copyWith(status: OrderStatus.ready)
-        else
-          order,
-    ];
-  }
-
-  /// Returns the updated order after marking ready (for notification use)
-  Order? getOrder(String orderId) {
-    try {
-      return state.firstWhere((o) => o.id == orderId);
-    } catch (_) {
-      return null;
-    }
+  Order? getOrder(String id) {
+    try { return state.firstWhere((o) => o.id == id); }
+    catch (_) { return null; }
   }
 }
 
 final ordersProvider =
-    StateNotifierProvider<OrdersNotifier, List<Order>>((ref) {
-  return OrdersNotifier();
-});
+    StateNotifierProvider<OrdersNotifier, List<Order>>((_) => OrdersNotifier());
 
-// ---------------------------------------------------------------------------
-// Derived providers — one per column
-// ---------------------------------------------------------------------------
-final pendingOrdersProvider = Provider<List<Order>>((ref) {
-  return ref
-      .watch(ordersProvider)
-      .where((o) => o.status == OrderStatus.pending)
-      .toList();
-});
+final pendingOrdersProvider = Provider<List<Order>>(
+    (ref) => ref.watch(ordersProvider).where((o) => o.status == OrderStatus.pending).toList());
 
-final cookingOrdersProvider = Provider<List<Order>>((ref) {
-  return ref
-      .watch(ordersProvider)
-      .where((o) => o.status == OrderStatus.cooking)
-      .toList();
-});
+final cookingOrdersProvider = Provider<List<Order>>(
+    (ref) => ref.watch(ordersProvider).where((o) => o.status == OrderStatus.cooking).toList());
 
-final readyOrdersProvider = Provider<List<Order>>((ref) {
-  return ref
-      .watch(ordersProvider)
-      .where((o) => o.status == OrderStatus.ready)
-      .toList();
-});
+final readyOrdersProvider = Provider<List<Order>>(
+    (ref) => ref.watch(ordersProvider).where((o) => o.status == OrderStatus.ready).toList());
+
+final deliveredOrdersProvider = Provider<List<Order>>(
+    (ref) => ref.watch(ordersProvider).where((o) => o.status == OrderStatus.delivered).toList());

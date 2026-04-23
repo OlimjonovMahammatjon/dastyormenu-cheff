@@ -12,6 +12,7 @@ const _wings  = MenuItem(id: 'mi_008', name: 'Buffalo Wings',       category: 'S
 List<Order> seedOrders() {
   final now = DateTime.now();
   return [
+    // ── PENDING ──────────────────────────────────────────────────────────────
     Order(
       id: 'ord_001', tableNumber: 3, status: OrderStatus.pending,
       createdAt: now.subtract(const Duration(minutes: 2)),
@@ -30,28 +31,30 @@ List<Order> seedOrders() {
     ),
     Order(
       id: 'ord_003', tableNumber: 12, status: OrderStatus.pending,
-      createdAt: now.subtract(const Duration(minutes: 25)), // kechikkan — qizil
+      createdAt: now.subtract(const Duration(minutes: 25)),
       items: [
         const OrderItem(id: 'oi_005', menuItem: _steak, quantity: 1, specialInstructions: 'O\'rta pishgan'),
         const OrderItem(id: 'oi_006', menuItem: _salad, quantity: 1),
       ],
     ),
+    // ── COOKING ──────────────────────────────────────────────────────────────
     Order(
       id: 'ord_004', tableNumber: 5, status: OrderStatus.cooking,
       createdAt: now.subtract(const Duration(minutes: 10)),
       items: [
-        const OrderItem(id: 'oi_007', menuItem: _pasta,  quantity: 2),
-        const OrderItem(id: 'oi_008', menuItem: _wings,  quantity: 1),
+        const OrderItem(id: 'oi_007', menuItem: _pasta, quantity: 2),
+        const OrderItem(id: 'oi_008', menuItem: _wings, quantity: 1),
       ],
     ),
     Order(
       id: 'ord_005', tableNumber: 9, status: OrderStatus.cooking,
-      createdAt: now.subtract(const Duration(minutes: 22)), // kechikkan — qizil
+      createdAt: now.subtract(const Duration(minutes: 22)),
       items: [
         const OrderItem(id: 'oi_009', menuItem: _pizza,  quantity: 2),
         const OrderItem(id: 'oi_010', menuItem: _burger, quantity: 1, specialInstructions: 'Qo\'shimcha pishloq, marinad yo\'q'),
       ],
     ),
+    // ── READY ─────────────────────────────────────────────────────────────────
     Order(
       id: 'ord_006', tableNumber: 2, status: OrderStatus.ready,
       createdAt: now.subtract(const Duration(minutes: 18)),
@@ -66,6 +69,32 @@ List<Order> seedOrders() {
       items: [
         const OrderItem(id: 'oi_013', menuItem: _steak, quantity: 2),
         const OrderItem(id: 'oi_014', menuItem: _wings, quantity: 2),
+      ],
+    ),
+    // ── DELIVERED ─────────────────────────────────────────────────────────────
+    Order(
+      id: 'ord_008', tableNumber: 1, status: OrderStatus.delivered,
+      createdAt: now.subtract(const Duration(minutes: 45)),
+      items: [
+        const OrderItem(id: 'oi_015', menuItem: _burger, quantity: 3),
+        const OrderItem(id: 'oi_016', menuItem: _soup,   quantity: 2),
+      ],
+    ),
+    Order(
+      id: 'ord_009', tableNumber: 6, status: OrderStatus.delivered,
+      createdAt: now.subtract(const Duration(minutes: 60)),
+      items: [
+        const OrderItem(id: 'oi_017', menuItem: _pizza, quantity: 2),
+        const OrderItem(id: 'oi_018', menuItem: _ice,   quantity: 4),
+      ],
+    ),
+    Order(
+      id: 'ord_010', tableNumber: 8, status: OrderStatus.delivered,
+      createdAt: now.subtract(const Duration(minutes: 90)),
+      items: [
+        const OrderItem(id: 'oi_019', menuItem: _steak, quantity: 1, specialInstructions: 'Yaxshi pishgan'),
+        const OrderItem(id: 'oi_020', menuItem: _salad, quantity: 2),
+        const OrderItem(id: 'oi_021', menuItem: _pasta, quantity: 1),
       ],
     ),
   ];

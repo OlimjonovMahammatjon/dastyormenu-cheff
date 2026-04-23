@@ -1,16 +1,14 @@
 import 'order_item.dart';
 
-enum OrderStatus { pending, cooking, ready }
+enum OrderStatus { pending, cooking, ready, delivered }
 
 extension OrderStatusLabel on OrderStatus {
   String get label {
     switch (this) {
-      case OrderStatus.pending:
-        return 'pending';
-      case OrderStatus.cooking:
-        return 'cooking';
-      case OrderStatus.ready:
-        return 'ready';
+      case OrderStatus.pending:   return 'Yangi';
+      case OrderStatus.cooking:   return 'Tayyorlanmoqda';
+      case OrderStatus.ready:     return 'Tayyor';
+      case OrderStatus.delivered: return 'Olib ketilgan';
     }
   }
 }
