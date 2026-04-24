@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/constants/api_constants.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../providers/auth_provider.dart';
@@ -13,8 +14,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _usernameController = TextEditingController(text: 'Dehqon');
+  final _passwordController = TextEditingController(text: 'Kamoliddin');
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -28,7 +29,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
     setState(() {
       _isLoading = true;
@@ -36,20 +39,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     final authService = ref.read(authServiceProvider);
-    final success = await authService.login(
-      _usernameController.text.trim(),
-      _passwordController.text,
-    );
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    
+    final result = await authService.login(username, password);
 
     if (!mounted) return;
 
-    if (success) {
-      ref.invalidate(authStateProvider);
+    if (result.success) {
       context.go(AppRoutes.dashboard);
     } else {
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Login yoki parol noto\'g\'ri';
+        _errorMessage = result.message;
       });
     }
   }
@@ -286,9 +288,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
             const SizedBox(height: 16),
             Center(
-              child: Text(
-                'Demo: admin / 1234',
-                style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.3)),
+              child: Column(
+                children: [
+                  Text(
+                    'Demo: Dehqon / Kamoliddin',
+                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.4)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'API: ${ApiConstants.baseUrl}',
+                    style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.25)),
+                  ),
+                ],
               ),
             ),
           ],

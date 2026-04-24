@@ -17,18 +17,16 @@ void main() {
   runApp(const ProviderScope(child: DastyorKitchenApp()));
 }
 
-class DastyorKitchenApp extends ConsumerWidget {
+class DastyorKitchenApp extends StatelessWidget {
   const DastyorKitchenApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(appRouterProvider);
-
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Dastyor Kitchen',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      routerConfig: router,
+      routerConfig: appRouter,
     );
   }
 }

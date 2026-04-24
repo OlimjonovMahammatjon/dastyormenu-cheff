@@ -4,12 +4,15 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/routing/app_router.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../auth/providers/user_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final userAsync = ref.watch(currentUserProvider);
+    
     return Scaffold(
       backgroundColor: AppTheme.headerBackground,
       body: SafeArea(
@@ -36,141 +39,157 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    // Avatar
-                    Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppTheme.cooking.withValues(alpha: 0.12),
-                        border: Border.all(
-                            color: AppTheme.cooking.withValues(alpha: 0.4),
-                            width: 2),
-                      ),
-                      child: const Icon(Icons.person_rounded,
-                          size: 44, color: AppTheme.cooking),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Akmal Toshmatov',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cooking.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Bosh oshpaz',
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.cooking,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Stats
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _StatCard(
-                            icon: Icons.restaurant_menu_rounded,
-                            label: 'Bugungi',
-                            value: '47',
-                            color: AppTheme.cooking,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _StatCard(
-                            icon: Icons.check_circle_rounded,
-                            label: 'Tayyor',
-                            value: '42',
-                            color: AppTheme.ready,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _StatCard(
-                            icon: Icons.access_time_rounded,
-                            label: 'O\'rtacha',
-                            value: '14m',
-                            color: AppTheme.pending,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _StatCard(
-                            icon: Icons.star_rounded,
-                            label: 'Reyting',
-                            value: '4.8',
-                            color: Colors.amber,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Menu
-                    _MenuItem(
-                      icon: Icons.history_rounded,
-                      title: 'Buyurtmalar tarixi',
-                      subtitle: 'Barcha o\'tgan buyurtmalar',
-                      onTap: () {},
-                    ),
-                    _MenuItem(
-                      icon: Icons.bar_chart_rounded,
-                      title: 'Statistika',
-                      subtitle: 'Ish ko\'rsatkichlari',
-                      onTap: () {},
-                    ),
-                    _MenuItem(
-                      icon: Icons.badge_outlined,
-                      title: 'Ma\'lumotlarni tahrirlash',
-                      subtitle: 'Ism, lavozim, parol',
-                      onTap: () {},
-                    ),
-                    _MenuItem(
-                      icon: Icons.help_outline_rounded,
-                      title: 'Yordam',
-                      subtitle: 'Qo\'llanma va qo\'llab-quvvatlash',
-                      onTap: () {},
-                    ),
-                    const SizedBox(height: 4),
-                    _MenuItem(
-                      icon: Icons.logout_rounded,
-                      title: 'Chiqish',
-                      subtitle: 'Hisobdan chiqish',
-                      color: AppTheme.delayed,
-                      onTap: () async {
-                        final authService = ref.read(authServiceProvider);
-                        await authService.logout();
-                        if (context.mounted) {
-                          ref.invalidate(authStateProvider);
-                          context.go(AppRoutes.login);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                  ],
+              child: userAsync.when(
+                data: (user) => _buildProfileContent(context, ref, user),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: AppTheme.cooking),
+                ),
+                error: (error, stack) => Center(
+                  child: Text(
+                    'Xatolik: $error',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+  
+  Widget _buildProfileContent(BuildContext context, WidgetRef ref, UserData user) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          const SizedBox(height: 16),
+          // Avatar
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.cooking.withValues(alpha: 0.12),
+              border: Border.all(
+                  color: AppTheme.cooking.withValues(alpha: 0.4),
+                  width: 2),
+            ),
+            child: const Icon(Icons.person_rounded,
+                size: 44, color: AppTheme.cooking),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            user.displayName,
+            style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppTheme.cooking.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              user.displayRole,
+              style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.cooking,
+                  fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Stats
+          Row(
+            children: [
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.restaurant_menu_rounded,
+                  label: 'Bugungi',
+                  value: '47',
+                  color: AppTheme.cooking,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.check_circle_rounded,
+                  label: 'Tayyor',
+                  value: '42',
+                  color: AppTheme.ready,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.access_time_rounded,
+                  label: 'O\'rtacha',
+                  value: '14m',
+                  color: AppTheme.pending,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.star_rounded,
+                  label: 'Reyting',
+                  value: '4.8',
+                  color: Colors.amber,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+
+          // Menu
+          _MenuItem(
+            icon: Icons.history_rounded,
+            title: 'Buyurtmalar tarixi',
+            subtitle: 'Barcha o\'tgan buyurtmalar',
+            onTap: () {},
+          ),
+          _MenuItem(
+            icon: Icons.bar_chart_rounded,
+            title: 'Statistika',
+            subtitle: 'Ish ko\'rsatkichlari',
+            onTap: () {},
+          ),
+          _MenuItem(
+            icon: Icons.badge_outlined,
+            title: 'Ma\'lumotlarni tahrirlash',
+            subtitle: 'Ism, lavozim, parol',
+            onTap: () {},
+          ),
+          _MenuItem(
+            icon: Icons.help_outline_rounded,
+            title: 'Yordam',
+            subtitle: 'Qo\'llanma va qo\'llab-quvvatlash',
+            onTap: () {},
+          ),
+          const SizedBox(height: 4),
+          _MenuItem(
+            icon: Icons.logout_rounded,
+            title: 'Chiqish',
+            subtitle: 'Hisobdan chiqish',
+            color: AppTheme.delayed,
+            onTap: () async {
+              final authService = ref.read(authServiceProvider);
+              await authService.logout();
+              if (context.mounted) {
+                ref.invalidate(authStateProvider);
+                ref.invalidate(currentUserProvider);
+                context.go(AppRoutes.login);
+              }
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
       ),
     );
   }
